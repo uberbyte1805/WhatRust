@@ -786,7 +786,7 @@ fn unread_banner(app: &mut App, ui: &mut egui::Ui) {
     // A chat marked unread by hand has no count; it still says one message.
     let count: u32 = app
         .chats_to_mark_read()
-        .map(|chat| chat.unread.max(1) as u32)
+        .map(|chat| chat.unread.max(1))
         .sum();
     if count == 0 {
         return;

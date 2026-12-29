@@ -583,7 +583,7 @@ fn deliver(
         Client::new(
             App::new(notification_app_id(), "WhatRust")
                 .desktop_entry("zapfast")
-                .icon("zapfast")
+                .icon("whatrust")
                 // WhatRust's green, the theme's accent, behind the logo on
                 // Windows toasts, so Windows 11's dark theme leaves it as drawn.
                 .logo(
