@@ -767,7 +767,44 @@ fn macos_header(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_space(6.0);
                 search_and_filters(app, ui);
             }
+            unread_banner(app, ui);
         });
+}
+/// How many chats wait, and one step to clear them all, above the list as
+/// WhatsApp Web shows it. Only the plain list: the archived, starred and
+/// every-account views have their own scope.
+fn unread_banner(app: &mut App, ui: &mut egui::Ui) {
+    if app.page != Page::Chats
+        || app.show_archived
+        || app.locked_folder
+        || app.show_starred
+        || app.show_all_unread
+        || !app.search.trim().is_empty()
+    {
+        return;
+    }
+    // A chat marked unread by hand has no count; it still says one message.
+    let count: u32 = app
+        .chats_to_mark_read()
+        .map(|chat| chat.unread.max(1) as u32)
+        .sum();
+    if count == 0 {
+        return;
+    }
+    let palette = app.palette;
+    let locale = app.locale;
+    let label = crate::i18n::ngettext(locale, "{} unread message", "{} unread messages", count)
+        .replace("{}", &count.to_string());
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        theme::text(ui, &label, theme::regular(13.0), palette.secondary);
+        ui.with_layout(super::mirror::from_end(ui, Align::Center), |ui| {
+            let clear = crate::i18n::gettext(locale, "Mark all as read");
+            if theme::soft_button(ui, &palette, Some(Icon::CheckCheck), &clear, false).clicked() {
+                app.actions.push(Action::MarkAllRead);
+            }
+        });
+    });
 }
 
 /// Stable main-list row id used by interaction tests.

@@ -99,6 +99,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             super::attachment_preview::show(app, ui);
             return;
         }
+        unread_bar(app, ui, &chat);
         let list = ui.available_rect_before_wrap().with_min_y(bar.top());
         ui.scope_builder(egui::UiBuilder::new().max_rect(list), |ui| {
             messages(app, ui, &chat, bar.height());
@@ -115,6 +116,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if review.is_some() {
         super::attachment_preview::show(app, ui);
     } else {
+        unread_bar(app, ui, &chat);
         messages(app, ui, &chat, 0.0);
     }
     // Over the messages, which scroll under the header.
@@ -1583,6 +1585,31 @@ fn attachment_review(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Option<bo
     reviewing_attachments(app, chat).then(|| super::attachment_preview::bar(app, ui))
 }
 
+/// One step above the composer while the chat still counts unread messages,
+/// as WhatsApp Web offers beside the transcript.
+fn unread_bar(app: &mut App, ui: &mut egui::Ui, chat: &Chat) {
+    if !chat.looks_unread() {
+        return;
+    }
+    let palette = app.palette;
+    let locale = app.locale;
+    egui::Panel::bottom("unread-mark-bar")
+        .show_separator_line(false)
+        .frame(
+            Frame::new()
+                .fill(Color32::TRANSPARENT)
+                .inner_margin(Margin::symmetric(8, 2)),
+        )
+        .show(ui, |ui| {
+            ui.with_layout(super::mirror::from_end(ui, Align::Center), |ui| {
+                let clear = crate::i18n::gettext(locale, "Mark as read");
+                if theme::soft_button(ui, &palette, Some(Icon::CheckCheck), &clear, false).clicked()
+                {
+                    app.actions.push(Action::MarkRead(chat.id.clone()));
+                }
+            });
+        });
+}
 /// Draws the composer and queues sends with the originating account and selected mentions.
 fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<bool>) {
     let palette = app.palette;
