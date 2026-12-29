@@ -1,0 +1,16 @@
+cask "whatrust" do
+  version "@VERSION@"
+  sha256 "@MACOS_SHA256@"
+
+  url "https://github.com/uberbyte1805/WhatRust/releases/download/v#{version}/whatrust-v#{version}-macos-universal.dmg"
+  name "WhatRust"
+  desc "Native WhatsApp client"
+  homepage "https://github.com/uberbyte1805/WhatRust"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  app "WhatRust.app"
+end

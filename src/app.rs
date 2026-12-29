@@ -1801,7 +1801,7 @@ impl App {
         app.call_tones = crate::call_tones::Tones::new(true);
         app.keep_awake = crate::keep_awake::KeepAwake::new(true);
         app.badge = Some(crate::notify::Badge::new(fastframe_desktop::desktop_entry(
-            "zapfast",
+            "whatrust",
         )));
         app.custom_themes
             .enable_desktop_themes(crate::theme::DESKTOP_THEMES);

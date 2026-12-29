@@ -28,39 +28,39 @@ docker run --rm \
     set -- /packages/*."$FORMAT"
     test "$#" -eq 1
     test -f "$1"
-    mkdir -p /root/.config/zapfast
-    printf "%s\n" "preserve-existing-settings" > /root/.config/zapfast/fixture
+    mkdir -p /root/.config/whatrust
+    printf "%s\n" "preserve-existing-settings" > /root/.config/whatrust/fixture
     if [ "$FORMAT" = deb ]; then
       apt-get update
       DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$1"
-      dpkg-query -W zapfast
+      dpkg-query -W whatrust
     elif [ "$INSTALLER" = zypper ]; then
       # Signed packages need the repository key first, as the download page says.
       # A pull request from a fork has no signing key and builds unsigned ones.
       rpm --import https://pkgs.plenty.is/rpm/plenty.asc
       zypper --non-interactive install --no-recommends --allow-unsigned-rpm "$1"
-      rpm -q zapfast
+      rpm -q whatrust
     else
       dnf install -y --setopt=install_weak_deps=False "$1"
-      rpm -q zapfast
+      rpm -q whatrust
     fi
-    zapfast --version
+    whatrust --version
     /checks/check-runtime-libs
-    test -s /usr/share/applications/zapfast.desktop
-    test -s /usr/share/icons/hicolor/scalable/apps/zapfast.svg
-    grep -qx "Icon=zapfast" /usr/share/applications/zapfast.desktop
-    grep -qx "StartupWMClass=zapfast" /usr/share/applications/zapfast.desktop
-    test -s /usr/share/zapfast/omarchy/zapfast.json.tpl
-    test -x /usr/share/zapfast/omarchy/zapfast-theme
+    test -s /usr/share/applications/whatrust.desktop
+    test -s /usr/share/icons/hicolor/scalable/apps/whatrust.svg
+    grep -qx "Icon=whatrust" /usr/share/applications/whatrust.desktop
+    grep -qx "StartupWMClass=whatrust" /usr/share/applications/whatrust.desktop
+    test -s /usr/share/whatrust/omarchy/whatrust.json.tpl
+    test -x /usr/share/whatrust/omarchy/whatrust-theme
     case "$INSTALLER" in
-      apt) apt-get remove -y zapfast ;;
-      zypper) zypper --non-interactive remove zapfast ;;
-      *) dnf remove -y zapfast ;;
+      apt) apt-get remove -y whatrust ;;
+      zypper) zypper --non-interactive remove whatrust ;;
+      *) dnf remove -y whatrust ;;
     esac
-    test ! -e /usr/bin/zapfast
-    test ! -e /usr/share/applications/zapfast.desktop
-    test ! -e /usr/share/icons/hicolor/scalable/apps/zapfast.svg
-    test ! -e /usr/share/zapfast/omarchy/zapfast.json.tpl
-    test ! -e /usr/share/zapfast/omarchy/zapfast-theme
-    test "$(cat /root/.config/zapfast/fixture)" = preserve-existing-settings
+    test ! -e /usr/bin/whatrust
+    test ! -e /usr/share/applications/whatrust.desktop
+    test ! -e /usr/share/icons/hicolor/scalable/apps/whatrust.svg
+    test ! -e /usr/share/whatrust/omarchy/whatrust.json.tpl
+    test ! -e /usr/share/whatrust/omarchy/whatrust-theme
+    test "$(cat /root/.config/whatrust/fixture)" = preserve-existing-settings
   '

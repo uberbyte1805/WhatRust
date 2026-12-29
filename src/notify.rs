@@ -554,7 +554,7 @@ fn notification_app_id() -> &'static str {
     if cfg!(target_os = "macos") {
         MACOS_BUNDLE_ID
     } else {
-        "me.paolino.zapfast"
+        "rocks.zapfast.WhatRust"
     }
 }
 
@@ -582,7 +582,7 @@ fn deliver(
     let client = match CLIENT.get_or_init(|| {
         Client::new(
             App::new(notification_app_id(), "WhatRust")
-                .desktop_entry("zapfast")
+                .desktop_entry("whatrust")
                 .icon("whatrust")
                 // WhatRust's green, the theme's accent, behind the logo on
                 // Windows toasts, so Windows 11's dark theme leaves it as drawn.
