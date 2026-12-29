@@ -491,7 +491,7 @@ pub fn can_play_video() -> bool {
     true
 }
 
-/// Starts building a call to `ffmpeg` or `ffprobe`. ZapFast has no console on
+/// Starts building a call to `ffmpeg` or `ffprobe`. WhatRust has no console on
 /// Windows, so each call would otherwise open a console window of its own.
 fn media_tool(program: impl AsRef<std::ffi::OsStr>) -> Command {
     #[cfg_attr(not(windows), allow(unused_mut))]
@@ -1514,7 +1514,7 @@ mod tests {
     }
 
     /// The runner's console, or its lack of a window, would pass on to the
-    /// tool. This same test therefore runs again without a console, as ZapFast
+    /// tool. This same test therefore runs again without a console, as WhatRust
     /// does, and starts itself once more the way it starts `ffmpeg`.
     #[cfg(windows)]
     #[test]

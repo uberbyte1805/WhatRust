@@ -67,12 +67,12 @@ fn update_status(app: &App) -> Text {
     match (&app.update_check, &app.update) {
         (CheckState::Checking, _) => translated(locale, "Checking…"),
         (CheckState::Failed(error), _) => filled("Could not check: {}", error),
-        (_, Some(release)) => filled("ZapFast {} is available", &release.version),
+        (_, Some(release)) => filled("WhatRust {} is available", &release.version),
         (CheckState::Checked, None) => filled(
-            "ZapFast {} is the newest version",
+            "WhatRust {} is the newest version",
             env!("CARGO_PKG_VERSION"),
         ),
-        (CheckState::Unchecked, None) => filled("You have ZapFast {}", env!("CARGO_PKG_VERSION")),
+        (CheckState::Unchecked, None) => filled("You have WhatRust {}", env!("CARGO_PKG_VERSION")),
     }
 }
 
@@ -240,7 +240,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     super::banner(app, ui);
     let palette = app.palette;
     let locale = app.locale;
-    // The caption buttons ZapFast draws, beside the column's title row when
+    // The caption buttons WhatRust draws, beside the column's title row when
     // it reaches the top-right corner, or above it when the window is narrow.
     // Measured where the row stands unscrolled, so scrolling moves it away.
     let page = ui.max_rect();
@@ -332,7 +332,7 @@ const COLUMN_WIDTH: f32 = 640.0;
 const SIDE_MARGIN: f32 = 32.0;
 /// Space above and below the settings column.
 const TOP_MARGIN: f32 = 24.0;
-/// What the title row needs beside the caption buttons ZapFast draws: Back
+/// What the title row needs beside the caption buttons WhatRust draws: Back
 /// and the title.
 const TITLE_MIN_CONTENT: f32 = 220.0;
 
@@ -521,13 +521,13 @@ fn sections(app: &App) -> Vec<Section> {
         },
     );
     appearance.row(translated(locale, "Language"), "", language_picker);
-    // macOS keeps its own traffic lights over ZapFast's headers.
+    // macOS keeps its own traffic lights over WhatRust's headers.
     if cfg!(any(windows, target_os = "linux")) {
         appearance.row(
             translated(locale, "Custom title bar"),
             translated(
                 locale,
-                "Draw ZapFast's own title bar and window buttons instead of the desktop's.",
+                "Draw WhatRust's own title bar and window buttons instead of the desktop's.",
             ),
             custom_titlebar_switch,
         );
@@ -705,7 +705,18 @@ fn sections(app: &App) -> Vec<Section> {
     );
 
     let mut privacy = Section::new(translated(locale, "Privacy"));
-    let receipts_note = if app.account_receipts_off {
+    privacy.account_toggle(
+        translated(locale, "Incognito"),
+        translated(
+            locale,
+            "Send no read receipts or typing, and hide other people's online and typing status. Your two switches below are kept for when it is off.",
+        ),
+        |settings| &mut settings.incognito,
+    );
+    let incognito = app.account().settings.incognito;
+    let receipts_note = if incognito {
+        translated(locale, "Off while Incognito is on.")
+    } else if app.account_receipts_off {
         translated(locale, "Off for your account, so only groups get them.")
     } else {
         translated(locale, "Let people see when you read their messages.")
@@ -717,7 +728,14 @@ fn sections(app: &App) -> Vec<Section> {
     );
     privacy.account_toggle(
         translated(locale, "Show when you are typing"),
-        "",
+        translated(
+            locale,
+            if incognito {
+                "Off while Incognito is on."
+            } else {
+                ""
+            },
+        ),
         |settings| &mut settings.send_typing,
     );
     app_lock_rows(app, &mut privacy);
@@ -751,7 +769,7 @@ fn sections(app: &App) -> Vec<Section> {
     } else if app.account_privacy.fetch_failed {
         Some(crate::i18n::gettext(
             locale,
-            "Could not load your account privacy. Trying again when ZapFast reconnects.",
+            "Could not load your account privacy. Trying again when WhatRust reconnects.",
         ))
     } else if !app.is_connected() {
         Some(crate::i18n::gettext(
@@ -812,7 +830,7 @@ fn sections(app: &App) -> Vec<Section> {
             translated(locale, "Show in the menu bar"),
             keyed(translated(
                 locale,
-                "Closing the window keeps ZapFast in the Dock. Quit with Ctrl+Q.",
+                "Closing the window keeps WhatRust in the Dock. Quit with Ctrl+Q.",
             )),
             |settings| &mut settings.keep_running_in_background,
         );
@@ -858,7 +876,7 @@ fn sections(app: &App) -> Vec<Section> {
         translated(locale, "Check for updates"),
         translated(
             locale,
-            "Asks GitHub once a day, sending only the ZapFast version.",
+            "Asks GitHub once a day, sending only the WhatRust version.",
         ),
         |settings| &mut settings.check_for_updates,
     );
@@ -882,7 +900,7 @@ fn sections(app: &App) -> Vec<Section> {
         translated(locale, "Download updates automatically"),
         translated(
             locale,
-            "You still choose when to restart. Package managers and Flatpak update ZapFast themselves.",
+            "You still choose when to restart. Package managers and Flatpak update WhatRust themselves.",
         ),
         |settings| &mut settings.download_updates_automatically,
     );
@@ -1064,7 +1082,7 @@ fn sections(app: &App) -> Vec<Section> {
     let mut about_section = Section::new(translated(locale, "About"));
     about_section.block(
         vec![
-            "ZapFast".into(),
+            "WhatRust".into(),
             translated(locale, "Keyboard shortcuts"),
             translated(locale, "Source code"),
         ],
@@ -1084,7 +1102,7 @@ fn sections(app: &App) -> Vec<Section> {
     ]
 }
 
-/// The app lock: a password, how long ZapFast may go unused, and the form
+/// The app lock: a password, how long WhatRust may go unused, and the form
 /// that sets, changes, or removes the password.
 fn app_lock_rows(app: &App, privacy: &mut Section) {
     use crate::app_lock::FormMode;
@@ -1130,7 +1148,7 @@ fn app_lock_rows(app: &App, privacy: &mut Section) {
             translated(locale, "Lock after"),
             keyed(translated(
                 locale,
-                "Time without using ZapFast, also counted while it is in the tray. Ctrl+Shift+L locks it at once.",
+                "Time without using WhatRust, also counted while it is in the tray. Ctrl+Shift+L locks it at once.",
             )),
             move |ui, app| {
                 let selected = app.settings.app_lock_after;
@@ -2052,7 +2070,7 @@ fn profile_field(
     response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter))
 }
 
-/// The version, links to more about ZapFast, and who made it.
+/// The version, links to more about WhatRust, and who made it.
 fn about(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     ui.horizontal(|ui| {
@@ -2062,7 +2080,7 @@ fn about(app: &mut App, ui: &mut egui::Ui) {
         super::mirror::vertical(ui, |ui| {
             theme::text(
                 ui,
-                format!("ZapFast {}", env!("CARGO_PKG_VERSION")),
+                format!("WhatRust {}", env!("CARGO_PKG_VERSION")),
                 theme::semibold(16.0),
                 palette.text,
             );

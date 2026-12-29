@@ -165,7 +165,7 @@ fn header(app: &mut App, ui: &mut egui::Ui) {
             bottom: HEADER_BOTTOM as i8,
         })
         .show(ui, |ui| {
-            // Where ZapFast draws the title bar, the header's top drags the
+            // Where WhatRust draws the title bar, the header's top drags the
             // window and keeps clear of the caption buttons over a corner it
             // reaches: the left one, or both while it fills a narrow window.
             let top = ui.max_rect();
@@ -434,7 +434,7 @@ enum HeaderButton {
 const HEADER_ICON: f32 = 18.0;
 
 /// What the list header's first row needs beside the caption buttons
-/// ZapFast draws: the title and its buttons.
+/// WhatRust draws: the title and its buttons.
 const LIST_HEADER_MIN_CONTENT: f32 = 230.0;
 
 /// The buttons on the right of the chat list header, rightmost first, as
@@ -1723,7 +1723,7 @@ pub(super) fn link_row(
 }
 
 /// Opens the chat a pasted link names, its template unsent in the composer,
-/// as the same link handed to ZapFast from outside does.
+/// as the same link handed to WhatRust from outside does.
 pub(super) fn open_link(app: &mut App, request: crate::target::Request) {
     let name = app.display_name(&request.chat);
     app.actions.push(Action::StartChat {
@@ -3435,7 +3435,7 @@ mod tests {
         }
     }
 
-    /// fastframe's menu brings ZapFast's type-ahead to the chat list's
+    /// fastframe's menu brings WhatRust's type-ahead to the chat list's
     /// menu: a letter moves to the next row starting with it, the same
     /// letter again to the one after, and Enter chooses it.
     #[test]

@@ -1299,7 +1299,7 @@ fn still(
                         ui,
                         crate::i18n::gettext(
                             app.locale,
-                            "This image could not be displayed in ZapFast.",
+                            "This image could not be displayed in WhatRust.",
                         ),
                     );
                     let open = crate::i18n::gettext(app.locale, "Open externally");
@@ -3357,7 +3357,7 @@ mod tests {
 
         impl egui::load::ImageLoader for HoldPendingLoader {
             fn id(&self) -> &str {
-                "zapfast::ui::image_preview::tests::HoldPendingLoader"
+                "whatrust::ui::image_preview::tests::HoldPendingLoader"
             }
 
             fn load(
@@ -3566,7 +3566,7 @@ mod tests {
 
         impl egui::load::TextureLoader for SpyTextureLoader {
             fn id(&self) -> &str {
-                "zapfast::ui::image_preview::tests::SpyTextureLoader"
+                "whatrust::ui::image_preview::tests::SpyTextureLoader"
             }
 
             fn load(

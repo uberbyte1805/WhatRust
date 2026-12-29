@@ -17,10 +17,10 @@ fn every_macos_menu_label_is_asked_for_in_the_readers_language() {
         .and_then(|rest| rest.split("\n}\n").next())
         .expect("the function that makes the menu");
     for label in [
-        "About ZapFast",
+        "About WhatRust",
         "Settings…",
-        "Hide ZapFast",
-        "Quit ZapFast",
+        "Hide WhatRust",
+        "Quit WhatRust",
         "File",
         "New Chat…",
         "Close Window",
@@ -39,10 +39,10 @@ fn every_macos_menu_label_is_asked_for_in_the_readers_language() {
         "Actual Size",
         "Zoom",
         "Window",
-        "Show ZapFast",
+        "Show WhatRust",
         "Help",
         "Keyboard Shortcuts",
-        "ZapFast Help",
+        "WhatRust Help",
     ] {
         // The two words with two senses are asked for in their context, and
         // only those: every other word as a plain message.

@@ -2,7 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use zapfast::{app, backend, paths, settings, single_instance};
+use whatrust::{app, backend, paths, settings, single_instance};
 
 use clap::Parser;
 
@@ -12,7 +12,7 @@ mod windows_input;
 
 /// A fast, native WhatsApp client.
 #[derive(Debug, Parser)]
-#[command(name = "zapfast", version, about)]
+#[command(name = "whatrust", version, about)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Control>,
@@ -20,7 +20,7 @@ struct Cli {
     #[arg(short, long)]
     verbose: bool,
     /// Start in the tray without opening a window, when the tray is available
-    /// and ZapFast keeps running in the background. For login autostart.
+    /// and WhatRust keeps running in the background. For login autostart.
     #[arg(long)]
     start_hidden: bool,
 
@@ -55,7 +55,7 @@ struct Cli {
         requires = "demo_tour",
         value_name = "NAME",
         default_value = "launch",
-        value_parser = clap::builder::PossibleValuesParser::new(zapfast::demo::tour::Script::NAMES),
+        value_parser = clap::builder::PossibleValuesParser::new(whatrust::demo::tour::Script::NAMES),
     )]
     demo_tour_script: String,
 
@@ -80,7 +80,7 @@ struct Cli {
     #[arg(long, requires = "demo")]
     demo_macos: bool,
 
-    /// Draw ZapFast's own title bar and window buttons, as Settings >
+    /// Draw WhatRust's own title bar and window buttons, as Settings >
     /// Appearance > Custom title bar does, on Windows and Linux (demo only).
     #[cfg(feature = "demo")]
     #[arg(long, conflicts_with = "demo_macos")]
@@ -120,9 +120,9 @@ struct Cli {
 
 #[derive(Debug, clap::Subcommand)]
 enum Control {
-    /// Reload palettes in an already-running ZapFast without showing its window.
+    /// Reload palettes in an already-running WhatRust without showing its window.
     ReloadThemes,
-    /// Quit an already-running ZapFast, which closing its window leaves in the tray.
+    /// Quit an already-running WhatRust, which closing its window leaves in the tray.
     Quit,
 }
 
@@ -145,20 +145,20 @@ fn control(command: &Control, sent: single_instance::Sent) -> (i32, Option<Strin
         (_, Sent::Taken) | (Control::Quit, Sent::NotRunning) => (0, None),
         (Control::ReloadThemes, Sent::NotRunning) => (
             1,
-            Some("ZapFast is not running, so there are no themes to reload.".to_owned()),
+            Some("WhatRust is not running, so there are no themes to reload.".to_owned()),
         ),
         (Control::ReloadThemes, Sent::Older) => (
             1,
-            Some("The running ZapFast is too old to reload themes from the command line.".to_owned()),
+            Some("The running WhatRust is too old to reload themes from the command line.".to_owned()),
         ),
         (Control::Quit, Sent::Older) => (
             1,
             Some(
-                "The running ZapFast is too old to quit from the command line; use Quit in its tray menu."
+                "The running WhatRust is too old to quit from the command line; use Quit in its tray menu."
                     .to_owned(),
             ),
         ),
-        (_, Sent::Failed(error)) => (1, Some(format!("Could not reach the running ZapFast: {error}"))),
+        (_, Sent::Failed(error)) => (1, Some(format!("Could not reach the running WhatRust: {error}"))),
     }
 }
 
@@ -208,11 +208,11 @@ fn run() -> eframe::Result<()> {
     // First, before parsing the command line or touching any state: run the
     // update helper when asked (`--apply-update <job>`, then exit), and take
     // `--update-receipt` and `--update-error` off the command line.
-    let launch = fastframe_update::intercept(&zapfast::updates::CONFIG);
+    let launch = fastframe_update::intercept(&whatrust::updates::CONFIG);
     let cli = Cli::parse_from(&launch.arguments);
     let discovered = paths::AppDirs::discover();
     // A control command only talks to the running copy: whatever the answer,
-    // it never starts ZapFast and never stops a process itself.
+    // it never starts WhatRust and never stops a process itself.
     if let Some(command) = &cli.command {
         let (code, message) = control(
             command,
@@ -229,18 +229,18 @@ fn run() -> eframe::Result<()> {
     // A number, a `wa.me` link, or the `whatsapp://` URI the desktop entry
     // passes. Read before the single-instance guard, because it changes the
     // verb: a running copy is asked to open the chat instead of to show.
-    let target = cli.target.as_deref().and_then(zapfast::target::parse);
+    let target = cli.target.as_deref().and_then(whatrust::target::parse);
     // A group invite link names a group, not a number: it opens the invite
     // dialog instead of a chat.
     let invite = cli
         .target
         .as_deref()
-        .and_then(zapfast::safety::group_invite_code);
+        .and_then(whatrust::safety::group_invite_code);
     if let Some(argument) = cli.target.as_deref()
         && target.is_none()
         && invite.is_none()
     {
-        eprintln!("ZapFast cannot read a phone number or group invite link from {argument}");
+        eprintln!("WhatRust cannot read a phone number or group invite link from {argument}");
         std::process::exit(2);
     }
     let waker = backend::Waker::default();
@@ -264,12 +264,12 @@ fn run() -> eframe::Result<()> {
             single_instance::Outcome::Surfaced
                 if cli.start_hidden && target.is_none() && invite.is_none() =>
             {
-                eprintln!("ZapFast is already running");
+                eprintln!("WhatRust is already running");
                 return Ok(());
             }
             single_instance::Outcome::Surfaced => {
                 eprintln!(
-                    "ZapFast or FastsApp is already running; asked it to {}",
+                    "WhatRust or FastsApp is already running; asked it to {}",
                     if target.is_some() {
                         "open the chat"
                     } else if invite.is_some() {
@@ -282,19 +282,19 @@ fn run() -> eframe::Result<()> {
             }
             single_instance::Outcome::Outdated => {
                 eprintln!(
-                    "ZapFast is already running, but that copy is too old to open the link; \
+                    "WhatRust is already running, but that copy is too old to open the link; \
                      asked it to show its window instead. Quit it and try again to open the link."
                 );
                 return Ok(());
             }
             single_instance::Outcome::Unanswered => {
-                eprintln!("ZapFast is already running but did not answer");
+                eprintln!("WhatRust is already running but did not answer");
                 return Ok(());
             }
         }
     };
     let default_filter = default_log_filter(cli.verbose);
-    // A demo must not create empty ZapFast directories that would prevent a
+    // A demo must not create empty WhatRust directories that would prevent a
     // later real launch from adopting the existing FastsApp session.
     let demo_root = demo.then(|| {
         std::env::temp_dir().join(format!(
@@ -337,10 +337,10 @@ fn run() -> eframe::Result<()> {
         log::error!("could not move the linked account into its folder: {error}");
         return Err(eframe::Error::AppCreation(error.into()));
     }
-    // The name and icon volume mixers show for every sound ZapFast plays or records; set before
+    // The name and icon volume mixers show for every sound WhatRust plays or records; set before
     // anything opens or lists a device.
     let _ = fastframe_audio::set_app_info(fastframe_audio::AppInfo {
-        name: "ZapFast".into(),
+        name: "WhatRust".into(),
         icon: Some("zapfast".into()),
     });
     let (mut settings, settings_loaded) = settings::Settings::load_checked(&dirs.settings_file());
@@ -351,12 +351,12 @@ fn run() -> eframe::Result<()> {
     // somewhere: keep them.
     if !demo
         && settings_loaded
-        && zapfast::sounds::tidy(&mut settings, &dirs.state)
+        && whatrust::sounds::tidy(&mut settings, &dirs.state)
         && let Err(error) = settings.save(&dirs.settings_file())
     {
         log::warn!("could not save the notification sounds' copies: {error}");
     }
-    zapfast::util::prepare_phone_formats();
+    whatrust::util::prepare_phone_formats();
     // The drawn title bar (Windows and Linux): GNOME's button layout and
     // icons, read once, and the choice every window is made with.
     fastframe_titlebar::init();
@@ -396,30 +396,30 @@ fn run() -> eframe::Result<()> {
     if let Some(request) = &target {
         // Following the link is the reader asking, so its first history load
         // may wake the phone even with Fetch older history off (#842).
-        app.actions.push(zapfast::model::Action::IntendChatHistory(
+        app.actions.push(whatrust::model::Action::IntendChatHistory(
             request.chat.clone(),
         ));
-        app.actions.push(zapfast::model::Action::StartChat {
+        app.actions.push(whatrust::model::Action::StartChat {
             name: request.display_name(),
             id: request.chat.clone(),
             dismiss_dialog: true,
         });
         if let Some(text) = &request.text {
-            app.actions.push(zapfast::model::Action::PrefillComposer {
+            app.actions.push(whatrust::model::Action::PrefillComposer {
                 chat: request.chat.clone(),
                 text: text.clone(),
             });
         }
     }
     if let Some(code) = &invite {
-        app.actions.push(zapfast::model::Action::OpenUrl(format!(
+        app.actions.push(whatrust::model::Action::OpenUrl(format!(
             "https://chat.whatsapp.com/{code}"
         )));
     }
     #[cfg(feature = "demo")]
     if demo {
-        zapfast::demo::populate(&mut app);
-        zapfast::demo::apply_flags(&mut app, cli.demo_page.as_deref());
+        whatrust::demo::populate(&mut app);
+        whatrust::demo::apply_flags(&mut app, cli.demo_page.as_deref());
         if cli.demo_tour {
             tour_script(&cli.demo_tour_script).prepare(&mut app);
         }
@@ -437,7 +437,10 @@ fn run() -> eframe::Result<()> {
         Some(egui::pos2(x.trim().parse().ok()?, y.trim().parse().ok()?))
     });
     #[cfg(feature = "demo")]
-    let demo_popup = cli.demo_page.as_deref().and_then(zapfast::demo::page_popup);
+    let demo_popup = cli
+        .demo_page
+        .as_deref()
+        .and_then(whatrust::demo::page_popup);
     let mut update_receipt = launch.receipt;
     // The link, archive, and tray outlive windows. The shell recreates a
     // window when the tray, a notification, or another launch requests one;
@@ -461,12 +464,12 @@ fn run() -> eframe::Result<()> {
             // Decided as each window is made: it cannot become transparent
             // later.
             let transparent = lease.peek(|app: &app::App| {
-                zapfast::backdrop::transparent_window(
+                whatrust::backdrop::transparent_window(
                     app.palette.vibrant(),
                     app.palette.window.a() < 255,
                 )
             });
-            zapfast::backdrop::set_window_transparent(transparent);
+            whatrust::backdrop::set_window_transparent(transparent);
             let geometry = if demo {
                 fastframe_shell::window::Geometry::default()
             } else {
@@ -476,13 +479,13 @@ fn run() -> eframe::Result<()> {
             let shot = shot.clone();
             #[cfg(feature = "demo")]
             let tour = cli.demo_tour.then(|| {
-                zapfast::demo::tour::Tour::scripted(
+                whatrust::demo::tour::Tour::scripted(
                     tour_script(&cli.demo_tour_script),
                     cli.demo_tour_delay.map(std::time::Duration::from_millis),
                     cli.demo_tour_events.clone(),
                     cli.demo_tour_frames
                         .clone()
-                        .map(|dir| zapfast::demo::tour::Capture {
+                        .map(|dir| whatrust::demo::tour::Capture {
                             dir,
                             fps: cli.demo_fps.unwrap_or(30),
                         }),
@@ -495,12 +498,12 @@ fn run() -> eframe::Result<()> {
             let activation = lease.peek(app::App::take_window_activation);
             #[cfg(target_os = "linux")]
             if let Some(token) = activation {
-                zapfast::notify::hand_to_next_window(token);
+                whatrust::notify::hand_to_next_window(token);
             }
             #[cfg(not(target_os = "linux"))]
             drop(activation);
             eframe::run_native(
-                "ZapFast",
+                "WhatRust",
                 native_options(demo, geometry, transparent),
                 Box::new(move |cc| {
                     let mut app = lease.take(&cc.egui_ctx);
@@ -514,15 +517,15 @@ fn run() -> eframe::Result<()> {
                     // Registered here rather than in `attach`, which headless
                     // tests call too: they must never start a browser.
                     #[cfg(all(unix, not(target_os = "macos")))]
-                    let links = zapfast::opener::Links::default();
+                    let links = whatrust::opener::Links::default();
                     #[cfg(all(unix, not(target_os = "macos")))]
                     cc.egui_ctx.add_plugin(links.plugin());
                     #[cfg(target_os = "windows")]
                     cc.egui_ctx
-                        .add_plugin(zapfast::opener::SystemLinks::default());
+                        .add_plugin(whatrust::opener::SystemLinks::default());
                     #[cfg(feature = "demo")]
                     if cli.demo_macos {
-                        zapfast::theme::preview_macos(&cc.egui_ctx);
+                        whatrust::theme::preview_macos(&cc.egui_ctx);
                     }
                     Ok(Box::new(Shell {
                         app,
@@ -564,7 +567,7 @@ fn is_graphics_failure(error: &eframe::Error) -> bool {
 // Only the two functions below read the interface's catalogs, and only
 // where they are compiled: elsewhere the import would be unused.
 #[cfg(any(windows, test))]
-use zapfast::i18n;
+use whatrust::i18n;
 
 /// The language the startup dialog speaks: the interface language saved in
 /// the settings, else the system's.
@@ -573,7 +576,7 @@ fn startup_failure_locale(settings_file: &std::path::Path) -> i18n::Locale {
     i18n::resolve(settings::Settings::load(settings_file).interface_language)
 }
 
-/// The text of the dialog shown when ZapFast cannot start, kept apart from
+/// The text of the dialog shown when WhatRust cannot start, kept apart from
 /// the dialog so it is tested on every platform. It is said in `locale`.
 #[cfg(any(windows, test))]
 fn startup_failure_text(
@@ -585,15 +588,15 @@ fn startup_failure_text(
     let summary = if graphics {
         i18n::gettext(
             locale,
-            "ZapFast could not start because the graphics driver does not offer OpenGL 2.1 or newer, which ZapFast needs to draw its window.\n\nInstall the current driver from the maker of the graphics chip (Intel, AMD or NVIDIA). The Microsoft Basic Display Adapter, some virtual machines and some remote desktop sessions offer no usable OpenGL.",
+            "WhatRust could not start because the graphics driver does not offer OpenGL 2.1 or newer, which WhatRust needs to draw its window.\n\nInstall the current driver from the maker of the graphics chip (Intel, AMD or NVIDIA). The Microsoft Basic Display Adapter, some virtual machines and some remote desktop sessions offer no usable OpenGL.",
         )
         .into_owned()
     } else {
-        i18n::gettext(locale, "ZapFast could not start.").into_owned()
+        i18n::gettext(locale, "WhatRust could not start.").into_owned()
     };
     // Filled in one pass: the error's own words and the log's path go in as
     // they are, even when they read like a placeholder of the text.
-    zapfast::a11y::fill(
+    whatrust::a11y::fill(
         &i18n::gettext(
             locale,
             "{summary}\n\nDetails: {details}\n\nThe log may say more: {log}",
@@ -623,7 +626,7 @@ fn startup_failure_dialog(error: &eframe::Error) {
         &dirs.log_file(),
     );
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (text, caption) = (wide(&text), wide("ZapFast"));
+    let (text, caption) = (wide(&text), wide("WhatRust"));
     // SAFETY: both strings are NUL-terminated and outlive the call.
     unsafe {
         MessageBoxW(
@@ -641,7 +644,7 @@ fn redact_protocol(
     record: &log::Record<'_>,
     message: &str,
 ) -> Option<std::borrow::Cow<'static, str>> {
-    use zapfast::diagnostics::{is_protocol_target, protocol_summary};
+    use whatrust::diagnostics::{is_protocol_target, protocol_summary};
     (is_protocol_target(record.target())
         || is_protocol_target(record.module_path().unwrap_or_default()))
     .then(|| protocol_summary(message))
@@ -687,8 +690,8 @@ fn demo_app(
 
 /// The tour `--demo-tour-script` names; clap has already checked the name.
 #[cfg(feature = "demo")]
-fn tour_script(name: &str) -> zapfast::demo::tour::Script {
-    zapfast::demo::tour::Script::from_name(name).unwrap_or_default()
+fn tour_script(name: &str) -> whatrust::demo::tour::Script {
+    whatrust::demo::tour::Script::from_name(name).unwrap_or_default()
 }
 
 fn native_options(
@@ -698,7 +701,7 @@ fn native_options(
 ) -> eframe::NativeOptions {
     let default_size = demo_size_arg().unwrap_or([1180.0, 780.0]);
     let viewport = egui::ViewportBuilder::default()
-        .with_title(if demo { "ZapFast Demo" } else { "ZapFast" })
+        .with_title(if demo { "WhatRust Demo" } else { "WhatRust" })
         .with_app_id(if demo {
             "zapfast-demo".to_owned()
         } else {
@@ -725,10 +728,10 @@ fn native_options(
         .with_transparent(transparent)
         .with_titlebar_shown(false)
         .with_title_shown(false)
-        // Windows and Linux: no frame when ZapFast draws its own title bar.
+        // Windows and Linux: no frame when WhatRust draws its own title bar.
         // Fixed for the window's life; a new choice replaces the window.
         .with_decorations(!fastframe_titlebar::enabled());
-    // ZapFast keeps no eframe storage of its own (the `persistence` feature is
+    // WhatRust keeps no eframe storage of its own (the `persistence` feature is
     // off). eframe loaded the window it had saved at every start, whatever the
     // settings remembered, so the window opened where a release before 0.20
     // left it (#874), and egui's memory brought back a zoom that scaled that
@@ -747,7 +750,7 @@ struct Shell {
     window_recovery_checked: bool,
     /// Opens this window's links with an activation token.
     #[cfg(all(unix, not(target_os = "macos")))]
-    links: zapfast::opener::Links,
+    links: whatrust::opener::Links,
     /// Logs an update that froze the window for a moment.
     stalls: fastframe_shell::StallWatch,
     /// Whether this window was made transparent, for the Messages theme.
@@ -756,11 +759,11 @@ struct Shell {
     app: fastframe_shell::Held<app::App>,
     /// This window's unread overlay on its taskbar button.
     #[cfg(target_os = "windows")]
-    taskbar: zapfast::notify::Taskbar,
+    taskbar: whatrust::notify::Taskbar,
     #[cfg(feature = "demo")]
     shot: Option<Shot>,
     #[cfg(feature = "demo")]
-    tour: Option<zapfast::demo::tour::Tour>,
+    tour: Option<whatrust::demo::tour::Tour>,
     #[cfg(feature = "demo")]
     hover: Option<egui::Pos2>,
     #[cfg(feature = "demo")]
@@ -832,10 +835,10 @@ impl eframe::App for Shell {
     /// What shows where the interface paints nothing: the window colour, or
     /// nothing while the window has a material, so it shows.
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        if zapfast::backdrop::active() {
+        if whatrust::backdrop::active() {
             [0.0; 4]
         } else {
-            zapfast::backdrop::clear_color(self.app.palette.window).to_normalized_gamma_f32()
+            whatrust::backdrop::clear_color(self.app.palette.window).to_normalized_gamma_f32()
         }
     }
 
@@ -895,7 +898,7 @@ impl Shell {
         #[cfg(target_os = "macos")]
         {
             app.drop_pointer = hovering
-                .then(|| zapfast::macos::pointer_in_window(frame, ctx))
+                .then(|| whatrust::macos::pointer_in_window(frame, ctx))
                 .flatten();
         }
         // No event says that the files moved there, so it is asked again.
@@ -929,7 +932,7 @@ impl Shell {
             && let Some(at) = self.taskbar.show(
                 window,
                 count,
-                &zapfast::notify::badge_description(count, app.locale),
+                &whatrust::notify::badge_description(count, app.locale),
             )
         {
             ctx.request_repaint_after(at.saturating_duration_since(std::time::Instant::now()));
@@ -937,15 +940,15 @@ impl Shell {
         // The chat header is 60 points and zooms; the linking screen keeps
         // AppKit's own 28-point strip.
         // Over the rail alone the lights have a 32-point strip of their own.
-        let title_bar = if zapfast::ui::macos_title_strip(app, ctx) {
-            zapfast::ui::title_strip_height(ctx)
+        let title_bar = if whatrust::ui::macos_title_strip(app, ctx) {
+            whatrust::ui::title_strip_height(ctx)
         } else if app.is_linked() && !app.app_lock.is_locked() {
-            zapfast::ui::appkit_bar_height(zapfast::theme::TOP_BAR_HEIGHT, ctx.zoom_factor())
+            whatrust::ui::appkit_bar_height(whatrust::theme::TOP_BAR_HEIGHT, ctx.zoom_factor())
         } else {
             28.0 / ctx.zoom_factor()
         };
         fastframe_titlebar::align_traffic_lights(frame, ctx, title_bar);
-        zapfast::backdrop::apply(frame, &app.palette, self.transparent);
+        whatrust::backdrop::apply(frame, &app.palette, self.transparent);
         #[cfg(feature = "demo")]
         {
             // Keep requesting the configured screenshot size until it is applied.
@@ -995,7 +998,7 @@ impl Shell {
             Some(tour) => tour.observe(app, ui.ctx()),
             // A demo without a tour still answers the interface's commands
             // itself, since there is no backend to answer them.
-            None => zapfast::demo::tour::respond(app),
+            None => whatrust::demo::tour::respond(app),
         }
     }
 }
@@ -1057,7 +1060,7 @@ fn app_icon() -> egui::IconData {
     {
         const SIZE: usize = 128;
         egui::IconData {
-            rgba: zapfast::util::app_icon_rgba(SIZE),
+            rgba: whatrust::util::app_icon_rgba(SIZE),
             width: SIZE as u32,
             height: SIZE as u32,
         }
@@ -1078,7 +1081,7 @@ mod target_cli_tests {
             "+20123456789",
         ] {
             let cli = Cli::try_parse_from(["zapfast", argument]).unwrap();
-            let request = zapfast::target::parse(cli.target.as_deref().unwrap()).unwrap();
+            let request = whatrust::target::parse(cli.target.as_deref().unwrap()).unwrap();
             assert_eq!(request.chat, "20123456789@s.whatsapp.net", "{argument}");
             assert_eq!(request.text, None, "{argument}");
         }
@@ -1096,7 +1099,7 @@ mod target_cli_tests {
             assert_eq!(
                 cli.target
                     .as_deref()
-                    .and_then(zapfast::safety::group_invite_code),
+                    .and_then(whatrust::safety::group_invite_code),
                 Some("KqTP1zA4tFJLolS2usUzpA".into()),
                 "{argument}"
             );
@@ -1112,13 +1115,13 @@ mod target_cli_tests {
             "whatsapp://send?phone=20123456789&text=Hi%20there",
         ])
         .unwrap();
-        let request = zapfast::target::parse(cli.target.as_deref().unwrap()).unwrap();
+        let request = whatrust::target::parse(cli.target.as_deref().unwrap()).unwrap();
         assert_eq!(request.text.as_deref(), Some("Hi there"));
         // What the second launch sends is what the running copy reads back.
         let verb = request.verb();
         assert!(verb.starts_with("open 20123456789@s.whatsapp.net\t"));
         assert_eq!(
-            zapfast::target::Request::from_verb(verb.strip_prefix("open ").unwrap()),
+            whatrust::target::Request::from_verb(verb.strip_prefix("open ").unwrap()),
             Some(request)
         );
     }
@@ -1219,7 +1222,7 @@ mod tests {
         let cli = Cli::try_parse_from(["zapfast", "--demo-tour"]).unwrap();
         assert_eq!(
             tour_script(&cli.demo_tour_script),
-            zapfast::demo::tour::Script::Launch
+            whatrust::demo::tour::Script::Launch
         );
         let cli = Cli::try_parse_from([
             "zapfast",
@@ -1234,7 +1237,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             tour_script(&cli.demo_tour_script),
-            zapfast::demo::tour::Script::WhatsNew
+            whatrust::demo::tour::Script::WhatsNew
         );
         assert_eq!(
             cli.demo_tour_frames.as_deref(),
@@ -1291,7 +1294,7 @@ mod startup_failure_tests {
             "The directory is not writable",
             std::path::Path::new("zapfast.log"),
         );
-        assert!(text.starts_with("ZapFast could not start."));
+        assert!(text.starts_with("WhatRust could not start."));
         assert!(!text.contains("OpenGL"));
         assert!(text.contains("The directory is not writable"));
     }
@@ -1374,7 +1377,7 @@ mod log_filter_tests {
         assert!(matches(
             filter,
             log::Level::Warn,
-            "zapfast::backend::worker"
+            "whatrust::backend::worker"
         ));
     }
 
@@ -1447,7 +1450,7 @@ mod log_filter_tests {
 
 #[cfg(test)]
 mod eframe_storage_tests {
-    /// ZapFast builds no eframe storage, so nothing eframe saved for it is
+    /// WhatRust builds no eframe storage, so nothing eframe saved for it is
     /// read at start (#874) and the window comes from the settings alone.
     /// eframe's `persistence` feature is what brings `ron` in, through any
     /// crate that asks for it, so its absence from eframe's own dependencies

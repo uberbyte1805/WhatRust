@@ -1,4 +1,4 @@
-//! ZapFast internals exposed for diagnostics and tests.
+//! WhatRust internals exposed for diagnostics and tests.
 
 pub mod a11y;
 pub mod account;

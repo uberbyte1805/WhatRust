@@ -50,7 +50,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let ctx = &ctx;
     mirror::set_rtl(ctx, app.locale.rtl());
-    // The caption buttons ZapFast draws stay opposite the rail, as they are
+    // The caption buttons WhatRust draws stay opposite the rail, as they are
     // when it is on the left.
     fastframe_titlebar::set_mirrored(ctx, app.locale.rtl());
     track_keyboard_focus(ctx);
@@ -608,7 +608,7 @@ fn drop_target(app: &mut App, ctx: &egui::Context) {
 }
 
 /// Connection and history-sync banner.
-/// What the banner needs beside the caption buttons ZapFast draws: its line
+/// What the banner needs beside the caption buttons WhatRust draws: its line
 /// and a button.
 const BANNER_MIN_CONTENT: f32 = 320.0;
 
@@ -633,7 +633,7 @@ fn banner(app: &mut App, ui: &mut egui::Ui) {
             let update = update.as_ref().expect("checked above");
             (
                 Icon::Info,
-                crate::i18n::gettext(app.locale, "ZapFast {version} is available")
+                crate::i18n::gettext(app.locale, "WhatRust {version} is available")
                     .replace("{version}", &update.version),
                 palette.accent,
                 false,
@@ -681,7 +681,7 @@ fn banner(app: &mut App, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             // Over a page with no header (Settings, or no chat open) the
             // banner takes the top-right corner from the caption buttons
-            // ZapFast draws, beside them or under them.
+            // WhatRust draws, beside them or under them.
             let room = caption_room(ui.ctx(), ui.max_rect(), BANNER_MIN_CONTENT);
             caption_drag(ui, ui.max_rect().with_max_y(ui.max_rect().top() + room.top));
             ui.add_space(room.top);
@@ -869,7 +869,7 @@ fn toasts(app: &mut App, ctx: &egui::Context) {
 
 /// Draggable space across the top of the linking and lock screens, which
 /// have no header: for the macOS traffic lights, or for the caption buttons
-/// ZapFast draws.
+/// WhatRust draws.
 fn titlebar_strip(app: &App, ui: &mut egui::Ui) {
     let linked = app.is_linked() && !app.app_lock.is_locked();
     if linked {
@@ -972,7 +972,7 @@ pub fn titlebar_drag(ui: &mut egui::Ui, rect: egui::Rect) {
     fastframe_titlebar::drag(ui, rect);
 }
 
-/// Makes `rect` drag the window while ZapFast draws the title bar, for the
+/// Makes `rect` drag the window while WhatRust draws the title bar, for the
 /// places macOS leaves to its own title bar strip: the pages, the panels at
 /// the right, and the screens over the window. Call it before the widgets
 /// inside `rect`, so they keep their clicks.
@@ -982,7 +982,7 @@ pub(crate) fn caption_drag(ui: &mut egui::Ui, rect: egui::Rect) {
     }
 }
 
-/// Where a header's own widgets go beside the caption buttons ZapFast draws
+/// Where a header's own widgets go beside the caption buttons WhatRust draws
 /// (see [`caption_room`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct CaptionRoom {
@@ -996,7 +996,7 @@ pub(crate) struct CaptionRoom {
 }
 
 /// The room a header laid out in `rect` leaves for the caption buttons
-/// ZapFast draws over the window's top corners. Only a header that reaches
+/// WhatRust draws over the window's top corners. Only a header that reaches
 /// a corner shares it: the buttons' room at that end, less what already
 /// separates the header from the window's edge. A header whose own widgets
 /// need `min_content` beside the buttons and do not get it goes under them
@@ -1035,7 +1035,7 @@ pub(crate) fn caption_room(ctx: &egui::Context, rect: egui::Rect, min_content: f
 }
 
 /// Where a screen that covers `window` puts the controls it would draw in
-/// `row`, at its top: in line with the caption buttons ZapFast draws and
+/// `row`, at its top: in line with the caption buttons WhatRust draws and
 /// beside them, or in `row` itself without them. The space down to the row's
 /// bottom drags the window, so call it before drawing the controls.
 pub(crate) fn cover_row(ui: &mut egui::Ui, window: egui::Rect, row: egui::Rect) -> egui::Rect {
@@ -1059,7 +1059,7 @@ pub(crate) fn cover_row(ui: &mut egui::Ui, window: egui::Rect, row: egui::Rect) 
 /// The areas `fastframe_titlebar::controls` draws the caption buttons in.
 const CAPTION_AREAS: [&str; 2] = ["fastframe-titlebar-left", "fastframe-titlebar-right"];
 
-/// The height the caption buttons ZapFast draws are centred at: not the
+/// The height the caption buttons WhatRust draws are centred at: not the
 /// middle of their footprint, which counts the margin above them. `None`
 /// before they were first drawn.
 pub(crate) fn caption_middle(ctx: &egui::Context) -> Option<f32> {
@@ -1069,7 +1069,7 @@ pub(crate) fn caption_middle(ctx: &egui::Context) -> Option<f32> {
         .map(|buttons| buttons.center().y)
 }
 
-/// The caption buttons ZapFast draws, over the window's top corners and
+/// The caption buttons WhatRust draws, over the window's top corners and
 /// above everything else in it, and the resizable edges, while the custom
 /// title bar is on (Windows and Linux).
 fn window_chrome(app: &App, ui: &mut egui::Ui) {

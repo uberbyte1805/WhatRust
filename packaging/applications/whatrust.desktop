@@ -1,18 +1,18 @@
 [Desktop Entry]
 Type=Application
-Name=ZapFast
+Name=WhatRust
 GenericName=WhatsApp Client
 Comment=A native WhatsApp client
-Exec=zapfast %U
-Icon=zapfast
+Exec=whatrust %U
+Icon=whatrust
 Terminal=false
 Categories=Network;InstantMessaging;Chat;
 Keywords=whatsapp;chat;messaging;
-StartupWMClass=zapfast
+StartupWMClass=whatrust
 MimeType=x-scheme-handler/whatsapp;x-scheme-handler/wa;
 SingleMainWindow=true
 Actions=quit;
 
 [Desktop Action quit]
-Name=Quit ZapFast
-Exec=zapfast quit
+Name=Quit WhatRust
+Exec=whatrust quit

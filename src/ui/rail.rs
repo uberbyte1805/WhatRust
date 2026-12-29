@@ -53,7 +53,7 @@ pub fn destination_id(destination: Destination) -> egui::Id {
 
 /// How far the macOS traffic lights reach past the rail: what a header
 /// beside the rail leaves free at its left. Zero elsewhere and in full
-/// screen. The caption buttons ZapFast draws on the left (GNOME) are not
+/// screen. The caption buttons WhatRust draws on the left (GNOME) are not
 /// counted here: headers measure their room from `ui::caption_room`.
 pub fn lights_overhang(ctx: &egui::Context) -> f32 {
     lights_past(ctx, WIDTH)
@@ -76,7 +76,7 @@ pub(crate) fn badge_rect_id(destination: Destination) -> egui::Id {
 }
 
 /// The room the window's buttons take at the corner the rail stands in: the
-/// left one, or the right one for the buttons ZapFast draws in a mirrored
+/// left one, or the right one for the buttons WhatRust draws in a mirrored
 /// interface, which moves the rail there.
 fn buttons_over(ctx: &egui::Context) -> f32 {
     if super::mirror::rtl(ctx) && !theme::macos_chrome(ctx) {
@@ -91,7 +91,7 @@ fn buttons_over(ctx: &egui::Context) -> f32 {
 /// side. Beside the list the row is the title bar the buttons share with the
 /// headers. With the list hidden, macOS's lights have a strip of their own
 /// above the rail instead ([`super::macos_title_strip`]), and the caption
-/// buttons ZapFast draws at the rail's end (GNOME's) their own row. Zero when no
+/// buttons WhatRust draws at the rail's end (GNOME's) their own row. Zero when no
 /// buttons sit over the rail.
 pub(crate) fn buttons_row(ctx: &egui::Context, hidden: bool, strip: bool) -> f32 {
     if strip || buttons_over(ctx) <= 0.0 {
@@ -231,7 +231,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, hidden: bool) {
     let palette = app.palette;
     let strip = super::macos_title_strip(app, ui.ctx());
     // Beside the list, the window's buttons over the rail (the traffic
-    // lights, or the caption buttons ZapFast draws at its end) sit in one
+    // lights, or the caption buttons WhatRust draws at its end) sit in one
     // title bar with the headers, so the rail's top takes the list's colour.
     let title_bar = !hidden && buttons_row(ui.ctx(), hidden, strip) > 0.0;
     // Its own panel id: sharing the list's would hand that resizable panel

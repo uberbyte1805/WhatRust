@@ -296,6 +296,9 @@ Settings opens.
 
 **Privacy**
 
+- **Incognito**: send no read receipts and no typing, appear offline, and hide
+  other people's online, last seen and typing status. The two switches below
+  keep their values and apply again once incognito is off.
 - **Send read receipts**: the blue ticks others see, subject to the account
   setting below. When account read receipts are off, read ticks are also hidden
   on outgoing direct messages in the conversation, chat list, and Message info,

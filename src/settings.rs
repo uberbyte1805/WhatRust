@@ -342,7 +342,7 @@ impl WallpaperColor {
     }
 }
 
-/// How long ZapFast may go without input before the app lock locks it:
+/// How long WhatRust may go without input before the app lock locks it:
 /// WhatsApp Web's three choices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -422,7 +422,7 @@ pub enum NotificationSound {
     System,
     /// No sound.
     None,
-    /// An audio file ZapFast plays itself.
+    /// An audio file WhatRust plays itself.
     Custom(std::path::PathBuf),
 }
 
@@ -440,7 +440,7 @@ pub struct Settings {
     pub(crate) messages_theme: bool,
     /// The interface's typeface.
     pub font: FontChoice,
-    /// Windows and Linux: draw ZapFast's own title bar and window buttons
+    /// Windows and Linux: draw WhatRust's own title bar and window buttons
     /// instead of the desktop's. Off by default: on some Intel graphics
     /// drivers a frameless window shows a black band at the top and its
     /// clicks land below where they are drawn (Spotifast #348, #554).
@@ -461,7 +461,7 @@ pub struct Settings {
         skip_serializing_if = "Option::is_none"
     )]
     pub system_theme_cache: Option<crate::theme::CustomTheme>,
-    /// The theme as ZapFast last wrote it, set only when the file is
+    /// The theme as WhatRust last wrote it, set only when the file is
     /// written: a `theme` or `custom_theme` that no longer matches it was
     /// chosen by something else since (Home Manager, a hand edit, an older
     /// release).
@@ -494,7 +494,7 @@ pub struct Settings {
     pub wallpaper_color: WallpaperColor,
     /// Colour selected for the dark wallpaper picker.
     pub dark_wallpaper_color: WallpaperColor,
-    /// ZapFast's own copy of the chosen wallpaper image, drawn in place of the
+    /// WhatRust's own copy of the chosen wallpaper image, drawn in place of the
     /// colour and doodles in light and dark mode alike.
     pub wallpaper_image: Option<std::path::PathBuf>,
     /// Last open chat, restored at startup.
@@ -509,7 +509,7 @@ pub struct Settings {
     /// User GIPHY API key. Empty uses the optional built-in key.
     pub giphy_key: String,
     /// Keep the app linked in the tray when the window closes. On macOS,
-    /// where a closed ZapFast always stays in the Dock, whether it has a
+    /// where a closed WhatRust always stays in the Dock, whether it has a
     /// menu-bar item.
     pub keep_running_in_background: bool,
     /// Linux and Windows: the tray icon's colour.
@@ -568,7 +568,7 @@ pub struct Settings {
     /// Salted, slow verifier of the app lock password
     /// ([`crate::app_lock::verifier`]); `None` leaves the app lock off.
     pub app_lock_hash: Option<String>,
-    /// How long ZapFast may go unused before the app lock locks it.
+    /// How long WhatRust may go unused before the app lock locks it.
     pub app_lock_after: AutoLock,
     /// Last window width in logical pixels (points at zoom 1), remembered
     /// across restarts; see [`fastframe_shell::window::Geometry`]. `None`
@@ -808,7 +808,7 @@ impl Settings {
     }
 
     /// Whether the theme in the file was chosen by something other than
-    /// ZapFast since ZapFast last wrote it. A file without the mark, from
+    /// WhatRust since WhatRust last wrote it. A file without the mark, from
     /// before themes were per account, counts as chosen elsewhere.
     pub fn theme_chosen_elsewhere(&self) -> bool {
         self.theme_written.0.as_ref().is_none_or(|written| {
@@ -1027,6 +1027,9 @@ impl Settings {
 pub struct AccountSettings {
     pub send_read_receipts: bool,
     pub send_typing: bool,
+    /// Forces the two above off and hides other people's online and typing
+    /// status, without changing what they are set to.
+    pub incognito: bool,
     #[serde(alias = "auto_download_images")]
     pub auto_download: bool,
     pub last_chat: Option<String>,
@@ -1071,7 +1074,7 @@ where
     Ok(serde_json::from_value(value).ok())
 }
 
-/// What ZapFast last wrote to `settings.json`. It describes the file, not a
+/// What WhatRust last wrote to `settings.json`. It describes the file, not a
 /// preference, so two settings that differ only in it compare equal.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(transparent)]
@@ -1083,8 +1086,8 @@ impl PartialEq for Written {
     }
 }
 
-/// Which theme ZapFast wrote to `settings.json`, kept beside it so a change
-/// made by something else can be told from one ZapFast made.
+/// Which theme WhatRust wrote to `settings.json`, kept beside it so a change
+/// made by something else can be told from one WhatRust made.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct WrittenTheme {
     pub(crate) theme: ThemeChoice,
@@ -1114,6 +1117,7 @@ impl Default for AccountSettings {
         Self {
             send_read_receipts: true,
             send_typing: true,
+            incognito: false,
             auto_download: true,
             last_chat: None,
             notifications: true,
@@ -1135,6 +1139,7 @@ impl AccountSettings {
         Self {
             send_read_receipts: settings.send_read_receipts,
             send_typing: settings.send_typing,
+            incognito: false,
             auto_download: settings.auto_download,
             last_chat: settings.last_chat.clone(),
             notifications: settings.notifications,
@@ -1150,6 +1155,13 @@ impl AccountSettings {
         }
     }
 
+    /// Incognito overrides the two toggles above; it never rewrites them.
+    pub fn sends_receipts(&self) -> bool {
+        self.send_read_receipts && !self.incognito
+    }
+    pub fn sends_typing(&self) -> bool {
+        self.send_typing && !self.incognito
+    }
     pub fn load(path: &Path) -> Self {
         match std::fs::read_to_string(path) {
             Ok(contents) => serde_json::from_str(&contents).unwrap_or_else(|error| {
@@ -1587,6 +1599,24 @@ mod tests {
         assert_eq!(AccountSettings::load(&path).theme, Some(theme));
     }
 
+    /// Incognito leaves the two switches alone and overrides them while on.
+    #[test]
+    fn incognito_overrides_receipts_and_typing() {
+        let mut account = AccountSettings::default();
+        assert!(account.sends_receipts() && account.sends_typing());
+        account.incognito = true;
+        assert!(!account.sends_receipts(), "incognito sends no receipt");
+        assert!(!account.sends_typing(), "incognito sends no typing");
+        assert!(account.send_read_receipts && account.send_typing);
+        account.incognito = false;
+        assert!(account.sends_receipts() && account.sends_typing());
+        let old: AccountSettings = serde_json::from_str(r#"{"send_typing": false}"#).unwrap();
+        assert!(
+            !old.incognito,
+            "a file written before the switch has it off"
+        );
+        assert!(!old.sends_typing());
+    }
     /// A theme this release cannot read (a choice a newer one added, or a
     /// damaged edit) is dropped on its own: the privacy and lock settings
     /// in the same file are kept.
@@ -1611,9 +1641,9 @@ mod tests {
         assert!(settings.theme_chosen_elsewhere());
     }
 
-    /// ZapFast marks the theme it writes, so a theme changed in the file by
+    /// WhatRust marks the theme it writes, so a theme changed in the file by
     /// something else (Home Manager merges declared keys into it) is told
-    /// from one ZapFast wrote, Messages included.
+    /// from one WhatRust wrote, Messages included.
     #[test]
     fn a_theme_changed_in_the_file_is_told_from_one_zapfast_wrote() {
         assert!(Settings::default().theme_chosen_elsewhere(), "no mark yet");

@@ -330,7 +330,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
 }
 
 /// The row of tools, moved clear of the window's own buttons: the traffic
-/// lights on macOS, or the caption buttons ZapFast draws. What is left of it
+/// lights on macOS, or the caption buttons WhatRust draws. What is left of it
 /// drags the window.
 fn top_row(ui: &mut egui::Ui, row: Rect) -> Rect {
     let window = ui.ctx().content_rect();
