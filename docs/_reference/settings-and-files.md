@@ -296,20 +296,22 @@ Settings opens.
 
 **Privacy**
 
-- **Incognito**: send no read receipts and no typing, appear offline, and hide
-  other people's online, last seen and typing status. The two switches below
-  keep their values and apply again once incognito is off.
 - **Send read receipts**: the blue ticks others see, subject to the account
   setting below. When account read receipts are off, read ticks are also hidden
   on outgoing direct messages in the conversation, chat list, and Message info,
   as on the phone. Group receipts and voice-message played receipts are
-  unaffected. With account read receipts off, reading a direct message still
-  tells your own devices, so your phone stops counting it as unread; the sender
-  is not told.
+  unaffected. When this switch is off, a chat you open stays unread until you
+  mark it read by hand; marking it read then clears it here and tells nobody
+  ("Read receipts were blocked.").
   The chat ZapFast reopens when it starts stays unread until you press a key,
   click, or scroll in the window, so starting ZapFast never sends receipts by
   itself. Unlocking the app lock does not count.
 - **Show when you are typing**: send typing and recording state.
+- **Stay offline**: never tell WhatsApp you are available. Nobody sees you
+  online, and your phone keeps its own notifications.
+- **Keep deleted messages**: a message someone deletes for everyone keeps its
+  content here, marked as deleted, while this is on. The original stays in the
+  archive either way; turning it off hides it again until it is turned back on.
 - **Last seen**, **Online**, **Profile photo**, **About**, **Groups**, **Read
   receipts**, **Calls**: your WhatsApp account privacy, stored on WhatsApp's
   servers and shared with your phone. They can be changed while connected.

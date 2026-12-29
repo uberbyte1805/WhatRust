@@ -1027,9 +1027,12 @@ impl Settings {
 pub struct AccountSettings {
     pub send_read_receipts: bool,
     pub send_typing: bool,
-    /// Forces the two above off and hides other people's online and typing
-    /// status, without changing what they are set to.
-    pub incognito: bool,
+    /// Never tell WhatsApp we are available: the phone keeps its own
+    /// notifications, and nobody sees us online here.
+    pub stay_offline: bool,
+    /// Keep a message someone deleted for everyone, as the backup build did:
+    /// its content stays here instead of "This message was deleted".
+    pub keep_deleted_messages: bool,
     #[serde(alias = "auto_download_images")]
     pub auto_download: bool,
     pub last_chat: Option<String>,
@@ -1117,7 +1120,8 @@ impl Default for AccountSettings {
         Self {
             send_read_receipts: true,
             send_typing: true,
-            incognito: false,
+            stay_offline: false,
+            keep_deleted_messages: false,
             auto_download: true,
             last_chat: None,
             notifications: true,
@@ -1139,7 +1143,8 @@ impl AccountSettings {
         Self {
             send_read_receipts: settings.send_read_receipts,
             send_typing: settings.send_typing,
-            incognito: false,
+            stay_offline: false,
+            keep_deleted_messages: false,
             auto_download: settings.auto_download,
             last_chat: settings.last_chat.clone(),
             notifications: settings.notifications,
@@ -1155,13 +1160,6 @@ impl AccountSettings {
         }
     }
 
-    /// Incognito overrides the two toggles above; it never rewrites them.
-    pub fn sends_receipts(&self) -> bool {
-        self.send_read_receipts && !self.incognito
-    }
-    pub fn sends_typing(&self) -> bool {
-        self.send_typing && !self.incognito
-    }
     pub fn load(path: &Path) -> Self {
         match std::fs::read_to_string(path) {
             Ok(contents) => serde_json::from_str(&contents).unwrap_or_else(|error| {
@@ -1599,23 +1597,15 @@ mod tests {
         assert_eq!(AccountSettings::load(&path).theme, Some(theme));
     }
 
-    /// Incognito leaves the two switches alone and overrides them while on.
+    /// The backup build's two switches load as off in files written before
+    /// they existed, and keep the settings beside them.
     #[test]
-    fn incognito_overrides_receipts_and_typing() {
-        let mut account = AccountSettings::default();
-        assert!(account.sends_receipts() && account.sends_typing());
-        account.incognito = true;
-        assert!(!account.sends_receipts(), "incognito sends no receipt");
-        assert!(!account.sends_typing(), "incognito sends no typing");
-        assert!(account.send_read_receipts && account.send_typing);
-        account.incognito = false;
-        assert!(account.sends_receipts() && account.sends_typing());
-        let old: AccountSettings = serde_json::from_str(r#"{"send_typing": false}"#).unwrap();
-        assert!(
-            !old.incognito,
-            "a file written before the switch has it off"
-        );
-        assert!(!old.sends_typing());
+    fn offline_and_kept_deletions_load_off() {
+        let old: AccountSettings =
+            serde_json::from_str(r#"{"send_read_receipts": false}"#).unwrap();
+        assert!(!old.stay_offline && !old.keep_deleted_messages);
+        assert!(!old.send_read_receipts);
+        assert!(!AccountSettings::default().stay_offline);
     }
     /// A theme this release cannot read (a choice a newer one added, or a
     /// damaged edit) is dropped on its own: the privacy and lock settings

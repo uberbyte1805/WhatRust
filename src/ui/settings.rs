@@ -705,21 +705,15 @@ fn sections(app: &App) -> Vec<Section> {
     );
 
     let mut privacy = Section::new(translated(locale, "Privacy"));
-    privacy.account_toggle(
-        translated(locale, "Incognito"),
+    let receipts_note = if app.account_receipts_off {
+        translated(locale, "Off for your account, so only groups get them.")
+    } else if app.account().settings.send_read_receipts {
+        translated(locale, "Let people see when you read their messages.")
+    } else {
         translated(
             locale,
-            "Send no read receipts or typing, and hide other people's online and typing status. Your two switches below are kept for when it is off.",
-        ),
-        |settings| &mut settings.incognito,
-    );
-    let incognito = app.account().settings.incognito;
-    let receipts_note = if incognito {
-        translated(locale, "Off while Incognito is on.")
-    } else if app.account_receipts_off {
-        translated(locale, "Off for your account, so only groups get them.")
-    } else {
-        translated(locale, "Let people see when you read their messages.")
+            "Off, so a chat you open stays unread until you mark it read.",
+        )
     };
     privacy.account_toggle(
         translated(locale, "Send read receipts"),
@@ -728,15 +722,24 @@ fn sections(app: &App) -> Vec<Section> {
     );
     privacy.account_toggle(
         translated(locale, "Show when you are typing"),
+        "",
+        |settings| &mut settings.send_typing,
+    );
+    privacy.account_toggle(
+        translated(locale, "Stay offline"),
         translated(
             locale,
-            if incognito {
-                "Off while Incognito is on."
-            } else {
-                ""
-            },
+            "Nobody sees you available, and your phone keeps its notifications.",
         ),
-        |settings| &mut settings.send_typing,
+        |settings| &mut settings.stay_offline,
+    );
+    privacy.account_toggle(
+        translated(locale, "Keep deleted messages"),
+        translated(
+            locale,
+            "Messages others delete for everyone stay here, marked as deleted.",
+        ),
+        |settings| &mut settings.keep_deleted_messages,
     );
     app_lock_rows(app, &mut privacy);
     // Before linking there is no account to block contacts on, name or
@@ -2254,8 +2257,12 @@ fn account_toggle(
         changed = response.changed();
     });
     if changed {
+        let kept = app.account().settings.keep_deleted_messages;
         *field(&mut app.account_mut().settings) = value;
         app.account_mut().mark_settings_dirty();
+        if app.account().settings.keep_deleted_messages != kept {
+            app.keep_deleted_changed();
+        }
     }
 }
 

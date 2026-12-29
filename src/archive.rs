@@ -71,6 +71,9 @@ pub struct ArchivedSticker {
 
 pub struct Archive {
     connection: Connection,
+    /// The backup build's "Keep deleted messages": another person's delete
+    /// for everyone leaves the original in place instead of wiping it.
+    keep_deleted: std::cell::Cell<bool>,
 }
 
 pub type Result<T> = std::result::Result<T, rusqlite::Error>;
@@ -158,6 +161,11 @@ CREATE TABLE IF NOT EXISTS messages (
     PRIMARY KEY (chat, id)
 );
 CREATE INDEX IF NOT EXISTS messages_by_time ON messages (chat, timestamp);
+CREATE TABLE IF NOT EXISTS deleted_messages (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    PRIMARY KEY (chat, id)
+);
 CREATE TABLE IF NOT EXISTS cleared_calls (
     chat TEXT NOT NULL,
     id TEXT NOT NULL,
@@ -786,7 +794,10 @@ impl Archive {
         create_shared_index(&connection)?;
         favorites::adopt_local_marks(&connection)?;
         Self::prune_receipts(&connection)?;
-        Ok(Self { connection })
+        Ok(Self {
+            connection,
+            keep_deleted: std::cell::Cell::new(false),
+        })
     }
 
     /// Creates a chat or replaces a phone-number title with a better name. A
@@ -2286,7 +2297,8 @@ impl Archive {
         limit: usize,
     ) -> Result<Vec<Message>> {
         let mut statement = self.connection.prepare(
-            "SELECT id, sender, sender_name, from_me, timestamp, content, status, quoted, reactions, edited, thumbnail, mentions, forwarded, delivered_at, read_at, history_order
+            "SELECT id, sender, sender_name, from_me, timestamp, content, status, quoted, reactions, edited, thumbnail, mentions, forwarded, delivered_at, read_at, history_order,
+                EXISTS (SELECT 1 FROM deleted_messages d WHERE d.chat = messages.chat AND d.id = messages.id)
              FROM messages
              WHERE chat = ?1 AND (timestamp < ?2 OR (timestamp = ?2 AND (COALESCE(history_order, 9223372036854775807), rowid) <
                  (SELECT COALESCE(history_order, 9223372036854775807), rowid
@@ -2301,6 +2313,9 @@ impl Archive {
                 let quoted: Option<String> = row.get(7)?;
                 let reactions: String = row.get(8)?;
                 let mentions: String = row.get(11)?;
+                let deleted: bool = row.get(16)?;
+                let mut thumbnail: Option<Vec<u8>> = row.get(10)?;
+                let content = self.shown_content(content, deleted, &mut thumbnail);
                 Ok(Message {
                     id: row.get(0)?,
                     chat: chat.to_owned(),
@@ -2308,9 +2323,7 @@ impl Archive {
                     sender_name: row.get(2)?,
                     from_me: row.get(3)?,
                     timestamp: row.get(4)?,
-                    content: serde_json::from_str(&content).unwrap_or(Content::Unsupported {
-                        what: "unreadable".into(),
-                    }),
+                    content,
                     status: status_from_rank(row.get(6)?),
                     delivered_at: row.get(13)?,
                     read_at: row.get(14)?,
@@ -2320,7 +2333,7 @@ impl Archive {
                     edited: row.get(9)?,
                     mentions: serde_json::from_str(&mentions).unwrap_or_default(),
                     forwarded: row.get(12)?,
-                    thumbnail: row.get(10)?,
+                    thumbnail,
                 })
             })?;
         let mut messages: Vec<Message> = rows.collect::<Result<_>>()?;
@@ -3372,7 +3385,8 @@ impl Archive {
 
     pub fn message(&self, chat: &str, id: &str) -> Result<Option<Message>> {
         let mut statement = self.connection.prepare(
-            "SELECT sender, sender_name, from_me, timestamp, content, status, quoted, reactions, edited, thumbnail, mentions, forwarded, delivered_at, read_at, history_order
+            "SELECT sender, sender_name, from_me, timestamp, content, status, quoted, reactions, edited, thumbnail, mentions, forwarded, delivered_at, read_at, history_order,
+                EXISTS (SELECT 1 FROM deleted_messages d WHERE d.chat = messages.chat AND d.id = messages.id)
              FROM messages WHERE chat = ?1 AND id = ?2",
         )?;
         statement
@@ -3381,6 +3395,9 @@ impl Archive {
                 let quoted: Option<String> = row.get(6)?;
                 let reactions: String = row.get(7)?;
                 let mentions: String = row.get(10)?;
+                let deleted: bool = row.get(15)?;
+                let mut thumbnail: Option<Vec<u8>> = row.get(9)?;
+                let content = self.shown_content(content, deleted, &mut thumbnail);
                 Ok(Message {
                     id: id.to_owned(),
                     chat: chat.to_owned(),
@@ -3388,9 +3405,7 @@ impl Archive {
                     sender_name: row.get(1)?,
                     from_me: row.get(2)?,
                     timestamp: row.get(3)?,
-                    content: serde_json::from_str(&content).unwrap_or(Content::Unsupported {
-                        what: "unreadable".into(),
-                    }),
+                    content,
                     status: status_from_rank(row.get(5)?),
                     delivered_at: row.get(12)?,
                     read_at: row.get(13)?,
@@ -3400,7 +3415,7 @@ impl Archive {
                     edited: row.get(8)?,
                     mentions: serde_json::from_str(&mentions).unwrap_or_default(),
                     forwarded: row.get(11)?,
-                    thumbnail: row.get(9)?,
+                    thumbnail,
                 })
             })
             .optional()
@@ -3560,6 +3575,44 @@ impl Archive {
     /// original protobuf, preview picture, pin and motion clip until
     /// WhatsApp accepts the revoke ([`Archive::forget_revoked`]): should the
     /// send fail, [`Archive::set_content`] with the old content restores it.
+    /// Turns "Keep deleted messages" on or off for every read; the originals
+    /// stay in the archive either way, so turning it back on restores them.
+    pub fn set_keep_deleted(&self, keep: bool) {
+        self.keep_deleted.set(keep);
+    }
+    /// Keeps a message another person deleted for everyone: its content stays
+    /// and the row is remembered as deleted. False when the archive has no
+    /// such message.
+    pub fn mark_deleted(&self, chat: &str, id: &str) -> Result<bool> {
+        let exists: bool = self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM messages WHERE chat = ?1 AND id = ?2)",
+            params![chat, id],
+            |row| row.get(0),
+        )?;
+        if exists {
+            self.connection.execute(
+                "INSERT OR IGNORE INTO deleted_messages (chat, id) VALUES (?1, ?2)",
+                params![chat, id],
+            )?;
+        }
+        Ok(exists)
+    }
+    /// What the interface shows for a row: with "Keep deleted messages" off,
+    /// a kept original is still the same deleted message everywhere.
+    fn shown_content(
+        &self,
+        content: String,
+        deleted: bool,
+        thumbnail: &mut Option<Vec<u8>>,
+    ) -> Content {
+        if deleted && !self.keep_deleted.get() {
+            *thumbnail = None;
+            return Content::Revoked;
+        }
+        serde_json::from_str(&content).unwrap_or(Content::Unsupported {
+            what: "unreadable".into(),
+        })
+    }
     pub fn mark_revoking(&self, chat: &str, id: &str) -> Result<bool> {
         self.write_content(chat, id, &Content::Revoked, false)
     }
@@ -5574,6 +5627,41 @@ pub(crate) mod tests {
         assert_eq!(archive.chat(chat).expect("chat").expect("exists").unread, 0);
     }
 
+    /// "Keep deleted messages": another person's delete leaves the original
+    /// in the archive, shown only while the switch is on.
+    #[test]
+    fn kept_deleted_messages_show_the_original_only_while_kept() {
+        let archive = Archive::in_memory().expect("opens");
+        let chat = "peer@s.whatsapp.net";
+        archive.ensure_chat(chat, "Peer").expect("chat");
+        let mut row = message(chat, "gone", 10, false);
+        row.content = Content::text("still here");
+        archive.insert_message(&row, None).expect("insert");
+        assert!(archive.mark_deleted(chat, "gone").expect("mark"));
+        assert!(
+            !archive.mark_deleted(chat, "missing").expect("no row"),
+            "an unknown message is not remembered"
+        );
+        let revoked = |content: &Content| matches!(content, Content::Revoked);
+        assert!(
+            revoked(&archive.messages(chat, None, 10).unwrap()[0].content),
+            "off shows the deletion in a page"
+        );
+        assert!(
+            revoked(&archive.message(chat, "gone").unwrap().unwrap().content),
+            "off shows the deletion in one row"
+        );
+        archive.set_keep_deleted(true);
+        let (page, one) = (
+            archive.messages(chat, None, 10).unwrap()[0].content.clone(),
+            archive.message(chat, "gone").unwrap().unwrap().content,
+        );
+        assert_eq!(page, Content::text("still here"));
+        assert_eq!(one, Content::text("still here"));
+        archive.set_keep_deleted(false);
+        let page = archive.messages(chat, None, 10).unwrap()[0].content.clone();
+        assert!(revoked(&page), "turning it off hides the original again");
+    }
     /// An archive from before group editing learns who may edit a group's
     /// info: its rows start as unknown, not as open to everyone, and the
     /// metadata's answer and later lock notices are kept.

@@ -27,6 +27,7 @@ impl Archive {
         let key = super::encryption::key_for(path)?;
         Ok(Self {
             connection: super::encryption::read_only(path, &key)?,
+            keep_deleted: std::cell::Cell::new(false),
         })
     }
 

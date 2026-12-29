@@ -603,9 +603,7 @@ fn identity(app: &mut App, ui: &mut egui::Ui, shown: &Shown, overlay: bool) {
                 palette.secondary,
             );
         }
-        if !app.account().settings.incognito
-            && let Some(presence) = app.presence.get(id)
-        {
+        if let Some(presence) = app.presence.get(id) {
             let status = if presence.online {
                 crate::i18n::gettext(app.locale, "online").into_owned()
             } else if let Some(seen) = presence.last_seen {

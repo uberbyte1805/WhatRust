@@ -944,6 +944,9 @@ pub enum Command {
     /// Whether archived chats stay archived when a new message arrives or is
     /// sent; when not, a new message unarchives the chat here.
     SetKeepChatsArchived(bool),
+    /// Settings' "Keep deleted messages": a message another person deletes
+    /// for everyone keeps its content here instead of "This message was deleted".
+    SetKeepDeletedMessages(bool),
     /// The machine woke up from sleep: a link open across it can still look
     /// established while nothing arrives, so reconnect it now.
     Resumed,

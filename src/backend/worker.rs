@@ -1250,7 +1250,9 @@ fn newest_device_preferences(
 fn keep_locked_setting(kept: &mut VecDeque<Command>, command: Command) {
     if matches!(
         command,
-        Command::SetDownloadFolder(_) | Command::SetKeepChatsArchived(_)
+        Command::SetDownloadFolder(_)
+            | Command::SetKeepChatsArchived(_)
+            | Command::SetKeepDeletedMessages(_)
     ) {
         kept.retain(|older| std::mem::discriminant(older) != std::mem::discriminant(&command));
         kept.push_back(command);
@@ -1505,6 +1507,7 @@ pub async fn run(
         download_folder: None,
         cleaned_download_folders: HashSet::new(),
         keep_chats_archived: true,
+        keep_deleted_messages: false,
         phone_unarchive_chats,
         phone_unarchive_unread,
         link_previews_disabled,
@@ -2231,6 +2234,9 @@ struct Worker {
     /// sent its own. Off, a new message unarchives its chat here, as the
     /// phone does; WhatsApp sends no mutation for it.
     keep_chats_archived: bool,
+    /// Settings' "Keep deleted messages", mirrored into the archive so every
+    /// read shows or hides another person's kept originals.
+    keep_deleted_messages: bool,
     /// The phone's own "Keep chats archived", inverted as WhatsApp sends it
     /// (`Some(true)`: a new message unarchives). It wins over Settings'.
     phone_unarchive_chats: Option<bool>,
@@ -2831,6 +2837,11 @@ impl Worker {
     /// Marks a message deleted for everyone and removes the cached files
     /// only it used; false when the archive has no such message.
     fn revoke_here(&self, chat: &str, id: &str) -> bool {
+        // "Keep deleted messages": another person's delete leaves the original
+        // here, files and all, marked as deleted by the archive.
+        if self.keep_deleted_messages && matches!(self.archive.mark_deleted(chat, id), Ok(true)) {
+            return true;
+        }
         let files = self
             .archive
             .files_only_in(&[chat.to_owned()], id)
@@ -9383,6 +9394,10 @@ impl Worker {
                 self.download_folder = folder;
             }
             Command::SetKeepChatsArchived(keep) => self.keep_chats_archived = keep,
+            Command::SetKeepDeletedMessages(keep) => {
+                self.keep_deleted_messages = keep;
+                self.archive.set_keep_deleted(keep);
+            }
             Command::Resumed => self.resumed(),
             Command::SetChatSound { chat, sound } => {
                 if let Err(error) = self.archive.set_notification_sound(&chat, sound.as_ref()) {
@@ -26251,6 +26266,7 @@ mod receipt_tests {
             download_folder: None,
             cleaned_download_folders: HashSet::new(),
             keep_chats_archived: true,
+            keep_deleted_messages: false,
             phone_unarchive_chats: None,
             phone_unarchive_unread: false,
             link_previews_disabled: false,

@@ -1090,9 +1090,7 @@ fn subtitle(app: &App, chat: &Chat) -> (String, Color32) {
             palette.secondary,
         );
     }
-    if !app.account().settings.incognito
-        && let Some(presence) = app.presence.get(&chat.id)
-    {
+    if let Some(presence) = app.presence.get(&chat.id) {
         if presence.online {
             return (
                 crate::i18n::gettext(app.locale, "online").into_owned(),

@@ -1845,6 +1845,9 @@ impl App {
             account.backend.send(Command::SetKeepChatsArchived(
                 app.settings.keep_chats_archived,
             ));
+            account.backend.send(Command::SetKeepDeletedMessages(
+                account.settings.keep_deleted_messages,
+            ));
         }
         // Sounds that still name a file of the person's own, saved by releases
         // before WhatRust kept copies, are copied off the startup path.
@@ -2699,6 +2702,9 @@ impl App {
             .send(Command::SetPreferredDevices(self.settings.devices.clone()));
         account.backend.send(Command::SetKeepChatsArchived(
             self.settings.keep_chats_archived,
+        ));
+        account.backend.send(Command::SetKeepDeletedMessages(
+            account.settings.keep_deleted_messages,
         ));
         self.account_before_adding = Some(self.account().id.clone());
         self.park_composer();
@@ -4953,9 +4959,6 @@ impl App {
 
     /// Active typers and voice recorders in a chat, with their display names.
     pub fn typing_in(&self, chat: &str) -> Vec<(String, String, crate::model::ChatActivity)> {
-        if self.account().settings.incognito {
-            return Vec::new();
-        }
         self.typing
             .get(chat)
             .map(|typers| {
@@ -6996,6 +6999,7 @@ impl App {
             && self.window_focused
             && !self.launch_untouched
             && !self.window_hidden
+            && self.account().settings.send_read_receipts
         {
             chat.unread = 0;
             chat.unread_mention = None;
@@ -8197,10 +8201,19 @@ impl App {
             && let Some(open) = self.open_chat.clone()
             && self.chat(&open).is_some_and(|chat| chat.unread > 0)
         {
-            self.mark_read(&open);
+            self.mark_read_seen(&open);
         }
     }
 
+    /// Marks a chat read because the reader looked at it. With read receipts
+    /// off the chat stays unread, as the backup build left it, until the
+    /// reader marks it read by hand.
+    fn mark_read_seen(&mut self, chat: &str) {
+        if !self.account().settings.send_read_receipts {
+            return;
+        }
+        self.mark_read(chat);
+    }
     fn mark_read(&mut self, chat: &str) {
         // Every account's unread list may hold it: write the list again.
         self.all_unread_stale = true;
@@ -8214,7 +8227,7 @@ impl App {
         // Clear local unread state regardless of receipt settings.
         self.backend.send(Command::MarkRead {
             chat: chat.to_owned(),
-            receipts: self.account().settings.sends_receipts(),
+            receipts: self.account().settings.send_read_receipts,
         });
     }
 
@@ -8465,7 +8478,7 @@ impl App {
             .chat(&id)
             .is_some_and(|chat| chat.unread > 0 || chat.marked_unread)
         {
-            self.mark_read(&id);
+            self.mark_read_seen(&id);
         }
         if self.settings.last_chat.as_deref() != Some(id.as_str()) {
             self.settings.last_chat = Some(id.clone());
@@ -8652,7 +8665,7 @@ impl App {
     pub fn note_keystroke(&mut self) {
         self.last_keystroke = Some(Instant::now());
         if !self.composing
-            && self.account().settings.sends_typing()
+            && self.account().settings.send_typing
             && let Some(chat) = self.open_chat.clone()
         {
             self.composing = true;
@@ -9251,6 +9264,21 @@ impl App {
 
     pub fn mark_settings_dirty(&mut self) {
         self.settings_dirty = true;
+    }
+    /// Hands "Keep deleted messages" to the account's worker and drops the
+    /// loaded pages: the archive now answers differently for kept originals.
+    pub fn keep_deleted_changed(&mut self) {
+        let keep = self.account().settings.keep_deleted_messages;
+        self.account()
+            .backend
+            .send(Command::SetKeepDeletedMessages(keep));
+        for conversation in self.account_mut().conversations.values_mut() {
+            conversation.messages.clear();
+            conversation.requested = false;
+        }
+        if let Some(open) = self.open_chat.clone() {
+            self.ensure_loaded(&open);
+        }
     }
 
     /// Hands the devices picked in Settings to everything that opens one: the
@@ -9877,7 +9905,7 @@ impl App {
                     .find(|status| seen && status.id == id && !status.viewed)
                 {
                     status.viewed = true;
-                    let receipts = self.account().settings.sends_receipts();
+                    let receipts = self.account().settings.send_read_receipts;
                     self.backend.send(Command::MarkStatusViewed {
                         id,
                         sender,
@@ -10083,7 +10111,13 @@ impl App {
                     self.stop_composing(&chat);
                 }
             }
-            Action::MarkRead(chat) => self.mark_read(&chat),
+            Action::MarkRead(chat) => {
+                self.mark_read(&chat);
+                if !self.account().settings.send_read_receipts {
+                    let said = crate::i18n::gettext(self.locale, "Read receipts were blocked.");
+                    self.toast(said);
+                }
+            }
             Action::MarkAllRead => self.mark_all_read(),
             Action::MarkUnread(chat) => self.mark_unread(&chat),
             Action::LoadOlder { chat, explicit } => self.load_older(&chat, explicit),
@@ -13326,8 +13360,9 @@ impl App {
             self.window_focused && !self.window_hidden && !self.power.conditions().display_off;
         let active = self.active;
         for (index, account) in self.accounts.iter_mut().enumerate() {
-            // Incognito shows us offline, so presence is never sent.
-            let online = looking && index == active && !account.settings.incognito;
+            // Stay offline never tells WhatsApp we are available, so the
+            // phone keeps its own notifications.
+            let online = looking && index == active && !account.settings.stay_offline;
             if account.reported_online != Some(online) {
                 account.reported_online = Some(online);
                 account.backend.send(Command::SetOnline(online));
@@ -14199,7 +14234,7 @@ impl App {
             chat,
             message,
             sender,
-            receipts: self.account().settings.sends_receipts(),
+            receipts: self.account().settings.send_read_receipts,
         });
     }
 
@@ -14647,7 +14682,7 @@ impl App {
             && let Some(open) = self.open_chat.clone()
             && self.chat(&open).is_some_and(|chat| chat.unread > 0)
         {
-            self.mark_read(&open);
+            self.mark_read_seen(&open);
         }
         // Coming back to the window (Alt+Tab, a screen reader dialog) leaves
         // the reader on whatever had focus, in any section: egui keeps it
@@ -26994,7 +27029,7 @@ mod tests {
     }
 
     #[test]
-    fn incognito_withholds_receipts_typing_and_presence_whatever_the_switches_say() {
+    fn receipts_off_withholds_receipts_but_keeps_typing_and_presence() {
         let mut app = app();
         let (backend, mut commands) = Backend::recording();
         app.backend = backend;
@@ -27004,9 +27039,8 @@ mod tests {
             .entry(chat.into())
             .or_default()
             .merge(vec![message(chat, "voice", 100)], false);
-        app.account_mut().settings.send_read_receipts = true;
+        app.account_mut().settings.send_read_receipts = false;
         app.account_mut().settings.send_typing = true;
-        app.account_mut().settings.incognito = true;
         app.mark_read(chat);
         assert!(matches!(
             commands.try_recv().unwrap(),
@@ -27024,18 +27058,53 @@ mod tests {
             }
         ));
         app.note_keystroke();
-        assert!(commands.try_recv().is_err(), "incognito sends no typing");
+        assert!(matches!(
+            commands.try_recv().unwrap(),
+            Command::Composing {
+                composing: true,
+                ..
+            }
+        ));
         app.typing.entry(chat.into()).or_default().push((
             "peer".into(),
             crate::model::ChatActivity::Typing,
             Instant::now(),
         ));
-        assert!(
-            app.typing_in(chat).is_empty(),
-            "incognito hides who is typing"
+        assert_eq!(
+            app.typing_in(chat).len(),
+            1,
+            "receipts off hides nothing about other people"
         );
-        app.account_mut().settings.incognito = false;
-        assert_eq!(app.typing_in(chat).len(), 1);
+    }
+    #[test]
+    fn receipts_off_leaves_a_chat_unread_until_marked() {
+        let mut app = app();
+        let (backend, mut commands) = Backend::recording();
+        app.backend = backend;
+        let chat = "peer@s.whatsapp.net";
+        app.open_chat = Some(chat.into());
+        app.account_mut().settings.send_read_receipts = false;
+        let mut row = Chat::new(chat.into(), "Peer".into());
+        row.unread = 2;
+        app.chats = vec![row];
+        app.mark_read_seen(chat);
+        assert!(commands.try_recv().is_err(), "looking sends nothing");
+        assert!(app.chats[0].looks_unread(), "looking clears nothing");
+        app.apply(Action::MarkRead(chat.into()), &egui::Context::default());
+        assert!(!app.chats[0].looks_unread(), "marking read clears it");
+        assert!(matches!(
+            commands.try_recv().unwrap(),
+            Command::MarkRead {
+                receipts: false,
+                ..
+            }
+        ));
+        assert!(
+            app.toasts
+                .iter()
+                .any(|toast| toast.message.contains("Read receipts were blocked")),
+            "the reader is told why nothing was sent"
+        );
     }
     #[test]
     fn a_clicked_notification_leaves_a_locked_chat_shut() {
