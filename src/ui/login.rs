@@ -277,17 +277,6 @@ fn qr_view(app: &mut App, ui: &mut egui::Ui, code: &str) {
             theme::text(ui, step.as_ref(), theme::regular(13.0), palette.secondary);
         });
     }
-    ui.add_space(10.0);
-    if theme::link(
-        ui,
-        crate::i18n::gettext(locale, "Link with phone number instead"),
-        theme::medium(13.0),
-        palette.link,
-    )
-    .clicked()
-    {
-        app.actions.push(Action::ShowDialog(Dialog::PairWithPhone));
-    }
 }
 
 fn pair_code_view(app: &mut App, ui: &mut egui::Ui, code: &str, phone: Option<&str>) {
