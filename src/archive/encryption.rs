@@ -33,18 +33,76 @@ pub(super) fn key_for(path: &Path) -> Result<Zeroizing<[u8; 32]>> {
         && !plaintext(path)?
     {
         let entry = store
-            .build("rocks.zapfast.WhatRust", &identity_for(&folder)?, None)
+            .build(KEYRING_SERVICE, &identity_for(&folder)?, None)
             .map_err(keyring_error)
             .context("The OS keyring could not open WhatRust's archive key")?;
         if let Some(key) = existing_redirected_key(path, &entry)? {
             return Ok(key);
         }
     }
+    key_in(path, &*store, &identity_for(parent)?)
+}
+
+/// The service the archive key lives under. The rename from ZapFast moved it;
+/// an archive from before then keeps its key under the earlier service until
+/// `adopt_legacy_key` copies it over.
+const KEYRING_SERVICE: &str = "rocks.zapfast.WhatRust";
+const LEGACY_KEYRING_SERVICES: &[&str] = &["rocks.zapfast.ZapFast"];
+
+fn key_in(
+    path: &Path,
+    store: &dyn CredentialStoreApi,
+    identity: &str,
+) -> Result<Zeroizing<[u8; 32]>> {
     let entry = store
-        .build("rocks.zapfast.WhatRust", &identity_for(parent)?, None)
+        .build(KEYRING_SERVICE, identity, None)
         .map_err(keyring_error)
         .context("The OS keyring could not open WhatRust's archive key")?;
-    key_from_entry(path, &entry)
+    let existing = match key_from_entry(path, &entry) {
+        Ok(key) => key,
+        Err(current) => return adopt_legacy_key(path, &entry, store, identity)?.ok_or(current),
+    };
+    // A restored backup can meet the key the keyring kept for another archive
+    // of the same folder; the earlier service still knows how to open it.
+    if plaintext(path)? || read_only(path, &existing).is_ok() {
+        return Ok(existing);
+    }
+    Ok(adopt_legacy_key(path, &entry, store, identity)?.unwrap_or(existing))
+}
+
+/// Takes over the key an earlier build left under the previous service, after
+/// checking it opens this archive, so an upgrade keeps the local history.
+fn adopt_legacy_key(
+    path: &Path,
+    entry: &keyring_core::Entry,
+    store: &dyn CredentialStoreApi,
+    identity: &str,
+) -> Result<Option<Zeroizing<[u8; 32]>>> {
+    for service in LEGACY_KEYRING_SERVICES {
+        let legacy = store
+            .build(service, identity, None)
+            .map_err(keyring_error)?;
+        let secret = match legacy.get_secret() {
+            Ok(secret) => Zeroizing::new(secret),
+            Err(keyring_core::Error::NoEntry) => continue,
+            Err(error) => {
+                return Err(keyring_error(error))
+                    .context("Unlock your OS keyring and restart WhatRust");
+            }
+        };
+        let mut key = Zeroizing::new([0; 32]);
+        if secret.len() != key.len() {
+            continue;
+        }
+        key.copy_from_slice(&secret);
+        if read_only(path, &key).is_err() {
+            continue;
+        }
+        // Best effort: a keyring that will not take the copy still opens now.
+        let _ = entry.set_secret(key.as_ref());
+        return Ok(Some(key));
+    }
+    Ok(None)
 }
 
 /// A packaged Windows launcher can see a merged directory but open the
@@ -159,7 +217,7 @@ fn copy_archive_key_in(
         return Ok(());
     }
     let old_entry = store
-        .build("rocks.zapfast.WhatRust", &identity_for(old_parent)?, None)
+        .build(KEYRING_SERVICE, &identity_for(old_parent)?, None)
         .map_err(keyring_error)
         .context("The OS keyring could not open WhatRust's archive key")?;
     let key = match old_entry.get_secret() {
@@ -185,7 +243,7 @@ fn copy_archive_key_in(
         }
     };
     let new_entry = store
-        .build("rocks.zapfast.WhatRust", &identity_for(new_parent)?, None)
+        .build(KEYRING_SERVICE, &identity_for(new_parent)?, None)
         .map_err(keyring_error)
         .context("The OS keyring could not open WhatRust's archive key")?;
     new_entry
@@ -210,7 +268,7 @@ fn copy_archive_key_in(
 /// such as a removed account's. Never call it while the archive exists.
 pub fn forget_archive_key(identity: &str) -> Result<()> {
     let entry = platform_store()?
-        .build("rocks.zapfast.WhatRust", identity, None)
+        .build(KEYRING_SERVICE, identity, None)
         .map_err(keyring_error)?;
     match entry.delete_credential() {
         Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
@@ -579,6 +637,55 @@ mod tests {
                 .contains("Unlock")
         );
         assert_eq!(fs::read(&path).unwrap(), original);
+    }
+
+    #[test]
+    fn a_key_from_the_earlier_service_is_adopted() {
+        let directory = directory();
+        let path = directory.path().join("archive.db");
+        let store = keyring_core::mock::Store::new().unwrap();
+        let identity = identity_for(directory.path()).unwrap();
+        let legacy = store
+            .build("rocks.zapfast.ZapFast", &identity, None)
+            .unwrap();
+        let key = create_key(&legacy).unwrap();
+        let connection = open(&path, &key).unwrap();
+        connection
+            .execute_batch("CREATE TABLE fixture(id INTEGER);")
+            .unwrap();
+        drop(connection);
+        let current = store.build(KEYRING_SERVICE, &identity, None).unwrap();
+        assert!(matches!(
+            current.get_secret(),
+            Err(keyring_core::Error::NoEntry)
+        ));
+        let adopted = key_in(&path, &*store, &identity).unwrap();
+        assert_eq!(*adopted, *key);
+        assert_eq!(current.get_secret().unwrap().as_slice(), key.as_ref());
+        // The build that wrote it keeps reading the earlier entry.
+        assert_eq!(legacy.get_secret().unwrap().as_slice(), key.as_ref());
+    }
+
+    #[test]
+    fn a_wrong_key_in_the_current_service_gives_way_to_the_earlier_one() {
+        let directory = directory();
+        let path = directory.path().join("archive.db");
+        let store = keyring_core::mock::Store::new().unwrap();
+        let identity = identity_for(directory.path()).unwrap();
+        let legacy = store
+            .build("rocks.zapfast.ZapFast", &identity, None)
+            .unwrap();
+        let key = create_key(&legacy).unwrap();
+        let connection = open(&path, &key).unwrap();
+        connection
+            .execute_batch("CREATE TABLE fixture(id INTEGER);")
+            .unwrap();
+        drop(connection);
+        let current = store.build(KEYRING_SERVICE, &identity, None).unwrap();
+        current.set_secret(&[7; 32]).unwrap();
+        let adopted = key_in(&path, &*store, &identity).unwrap();
+        assert_eq!(*adopted, *key);
+        assert_eq!(current.get_secret().unwrap().as_slice(), key.as_ref());
     }
 
     /// Stands in for the Windows store's private error type, whose text for
